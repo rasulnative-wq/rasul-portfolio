@@ -5,9 +5,10 @@
 //     Sayt:  http://localhost:3000      Admin:  http://localhost:3000/admin
 //
 //  Internetda (Render.com): quyidagi environment o'zgaruvchilarini qo'ying:
-//     CLOUDINARY_URL   — Cloudinary "API Environment variable" (cloudinary://...)
-//     ADMIN_PASSWORD   — admin panel paroli
-//  Shunda videolar, rasmlar va ma'lumotlar Cloudinary'da saqlanadi.
+//     SUPABASE_URL          — https://xxxx.supabase.co
+//     SUPABASE_SERVICE_KEY  — Supabase "secret" (service_role) kaliti
+//     ADMIN_PASSWORD        — admin panel paroli
+//  Shunda videolar, rasmlar va ma'lumotlar Supabase Storage'da saqlanadi.
 // =====================================================================
 const express = require("express");
 const multer = require("multer");
@@ -18,7 +19,11 @@ const path = require("path");
 
 const PORT = process.env.PORT || 3000;
 const ROOT = __dirname;
-const CLOUD = !!process.env.CLOUDINARY_URL;
+const SB_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+const SB_KEY = process.env.SUPABASE_SERVICE_KEY || "";
+const CLOUD = !!(SB_URL && SB_KEY);
+const BUCKET = process.env.SUPABASE_BUCKET || "portfolio";
+const CLOUD_MAX_MB = 50; // Supabase bepul tarifi: bitta fayl 50 MB gacha
 const ENV_PASSWORD = process.env.ADMIN_PASSWORD || "";
 
 const DATA_DIR = path.join(ROOT, "data");
@@ -28,10 +33,47 @@ const AUTH_FILE = path.join(DATA_DIR, "auth.json");
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-let cloudinary = null;
-if (CLOUD) cloudinary = require("cloudinary").v2; // CLOUDINARY_URL dan o'zi sozlanadi
-const CLOUD_FOLDER = "rasul-portfolio";
-const CLOUD_DB_ID = CLOUD_FOLDER + "/data/db.json";
+// ---------- Supabase Storage (REST API) ----------
+function sbHeaders(extra = {}) {
+  const h = { apikey: SB_KEY, ...extra };
+  if (!SB_KEY.startsWith("sb_")) h.Authorization = "Bearer " + SB_KEY; // eski (JWT) kalitlar uchun
+  return h;
+}
+async function sbFail(res, what) {
+  const body = await res.text().catch(() => "");
+  return new Error(`Supabase (${what}): ${res.status} ${body.slice(0, 200)}`);
+}
+async function sbEnsureBucket() {
+  const r = await fetch(`${SB_URL}/storage/v1/bucket/${BUCKET}`, { headers: sbHeaders() });
+  if (r.ok) return;
+  const c = await fetch(`${SB_URL}/storage/v1/bucket`, {
+    method: "POST",
+    headers: sbHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ id: BUCKET, name: BUCKET, public: true })
+  });
+  if (!c.ok) throw await sbFail(c, "bucket yaratish");
+  console.log(`  ☁️  Supabase'da "${BUCKET}" bucket yaratildi`);
+}
+async function sbPut(objPath, body, contentType) {
+  const r = await fetch(`${SB_URL}/storage/v1/object/${BUCKET}/${objPath}`, {
+    method: "POST",
+    headers: sbHeaders({ "Content-Type": contentType, "x-upsert": "true", "cache-control": "max-age=3600" }),
+    body
+  });
+  if (!r.ok) throw await sbFail(r, "yuklash");
+}
+async function sbGetJSON(objPath) {
+  const r = await fetch(`${SB_URL}/storage/v1/object/${BUCKET}/${objPath}`, { headers: sbHeaders() });
+  if (r.ok) return r.json();
+  const text = await r.text().catch(() => "");
+  if (r.status === 404 || /not.?found/i.test(text)) return null;
+  throw new Error(`Supabase (o'qish): ${r.status} ${text.slice(0, 200)}`);
+}
+function sbDelete(objPath) {
+  return fetch(`${SB_URL}/storage/v1/object/${BUCKET}/${objPath}`, { method: "DELETE", headers: sbHeaders() }).catch(() => {});
+}
+const sbPublicUrl = objPath => `${SB_URL}/storage/v1/object/public/${BUCKET}/${objPath}`;
+const CLOUD_DB_PATH = "data/db.json";
 
 // ---------- default data ----------
 const DEFAULT_DB = {
@@ -60,27 +102,20 @@ const DEFAULT_DB = {
   ]
 };
 
-// ---------- database (xotirada + faylda / Cloudinary'da) ----------
+// ---------- database (xotirada + faylda / Supabase'da) ----------
 let DB = null;
 
 async function loadDB() {
   if (CLOUD) {
-    try {
-      const r = await cloudinary.api.resource(CLOUD_DB_ID, { resource_type: "raw" });
-      const res = await fetch(r.secure_url);
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      DB = await res.json();
-      console.log("  ☁️  Ma'lumotlar Cloudinary'dan yuklandi");
-      return;
-    } catch (e) {
-      if (e.error && e.error.http_code === 404) {
-        console.log("  ☁️  Cloudinary'da ma'lumot yo'q — yangi boshlanmoqda");
-        DB = structuredClone(DEFAULT_DB);
-        await saveCloudDB();
-        return;
-      }
-      throw new Error("Cloudinary'dan ma'lumot o'qib bo'lmadi: " + (e.message || JSON.stringify(e)));
+    await sbEnsureBucket();
+    DB = await sbGetJSON(CLOUD_DB_PATH);
+    if (DB) console.log("  ☁️  Ma'lumotlar Supabase'dan yuklandi");
+    else {
+      console.log("  ☁️  Supabase'da ma'lumot yo'q — yangi boshlanmoqda");
+      DB = structuredClone(DEFAULT_DB);
+      await saveCloudDB();
     }
+    return;
   }
   DB = fs.existsSync(DB_FILE) ? JSON.parse(fs.readFileSync(DB_FILE, "utf8")) : structuredClone(DEFAULT_DB);
   writeLocalDB();
@@ -96,13 +131,7 @@ let cloudSave = Promise.resolve();
 function saveCloudDB() {
   // saqlashlar navbat bilan bajariladi, biri ikkinchisini bosib ketmaydi
   const snapshot = JSON.stringify(DB, null, 2);
-  cloudSave = cloudSave.catch(() => {}).then(() => new Promise((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream(
-      { resource_type: "raw", public_id: CLOUD_DB_ID, overwrite: true, invalidate: true },
-      (err, res) => (err ? reject(err) : resolve(res))
-    );
-    stream.end(Buffer.from(snapshot));
-  }));
+  cloudSave = cloudSave.catch(() => {}).then(() => sbPut(CLOUD_DB_PATH, snapshot, "application/json"));
   return cloudSave;
 }
 
@@ -116,13 +145,11 @@ const newId = () => crypto.randomBytes(6).toString("hex");
 // ---------- files (rasm / video) ----------
 async function storeFile(file) {
   if (!CLOUD) return { url: "/uploads/" + file.filename, ref: "local:" + file.filename };
-  const isVideo = file.mimetype.startsWith("video/");
   try {
-    const opts = { folder: CLOUD_FOLDER + (isVideo ? "/videos" : "/images"), resource_type: isVideo ? "video" : "image" };
-    const res = isVideo
-      ? await new Promise((ok, fail) => cloudinary.uploader.upload_large(file.path, { ...opts, chunk_size: 20e6 }, (e, r) => (e ? fail(e) : ok(r))))
-      : await cloudinary.uploader.upload(file.path, opts);
-    return { url: res.secure_url, ref: `${res.resource_type}:${res.public_id}` };
+    const folder = file.mimetype.startsWith("video/") ? "videos" : "images";
+    const objPath = `${folder}/${file.filename}`;
+    await sbPut(objPath, await fs.promises.readFile(file.path), file.mimetype);
+    return { url: sbPublicUrl(objPath), ref: "sb:" + objPath };
   } finally {
     fs.promises.unlink(file.path).catch(() => {});
   }
@@ -134,7 +161,7 @@ function removeFile(ref, url) {
   const i = ref.indexOf(":");
   const kind = ref.slice(0, i), id = ref.slice(i + 1);
   if (kind === "local") fs.promises.unlink(path.join(UPLOAD_DIR, path.basename(id))).catch(() => {});
-  else if (CLOUD) cloudinary.uploader.destroy(id, { resource_type: kind, invalidate: true }).catch(() => {});
+  else if (kind === "sb" && CLOUD) sbDelete(id);
 }
 
 const upload = multer({
@@ -142,7 +169,7 @@ const upload = multer({
     destination: CLOUD ? os.tmpdir() : UPLOAD_DIR,
     filename: (req, file, cb) => cb(null, Date.now() + "-" + newId() + path.extname(file.originalname).toLowerCase())
   }),
-  limits: { fileSize: (CLOUD ? 100 : 1024) * 1024 * 1024 }, // Cloudinary bepul: video 100 MB gacha
+  limits: { fileSize: (CLOUD ? CLOUD_MAX_MB : 1024) * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     const ok = /^(video\/(mp4|webm|quicktime)|image\/(jpeg|png|webp|gif))$/.test(file.mimetype);
     cb(ok ? null : new Error("Faqat MP4/WEBM/MOV video yoki JPG/PNG/WEBP rasm"), ok);
@@ -335,7 +362,7 @@ app.get("/admin", (req, res) => res.sendFile(path.join(ROOT, "public", "admin", 
 app.use((err, req, res, next) => {
   console.error(err);
   const msg = err.code === "LIMIT_FILE_SIZE"
-    ? `Fayl juda katta (maks. ${CLOUD ? "100 MB" : "1 GB"})`
+    ? `Fayl juda katta (maks. ${CLOUD ? CLOUD_MAX_MB + " MB" : "1 GB"})`
     : err.message || (err.error && err.error.message) || "Server xatosi";
   res.status(400).json({ error: msg });
 });
@@ -344,6 +371,6 @@ loadDB().then(() => {
   app.listen(PORT, () => {
     console.log(`\n  ✅ Sayt ishlayapti:   http://localhost:${PORT}`);
     console.log(`  🔐 Admin panel:       http://localhost:${PORT}/admin`);
-    console.log(`  💾 Saqlash joyi:      ${CLOUD ? "Cloudinary" : "shu kompyuter (data/, uploads/)"}\n`);
+    console.log(`  💾 Saqlash joyi:      ${CLOUD ? "Supabase Storage" : "shu kompyuter (data/, uploads/)"}\n`);
   });
 }).catch(e => { console.error("❌", e.message); process.exit(1); });

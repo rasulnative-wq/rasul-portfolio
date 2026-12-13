@@ -7,7 +7,9 @@ services:
     startCommand: npm start
     healthCheckPath: /healthz
     envVars:
-      - key: CLOUDINARY_URL
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
         sync: false
       - key: ADMIN_PASSWORD
         sync: false

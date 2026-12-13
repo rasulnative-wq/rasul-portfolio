@@ -99,7 +99,7 @@ const SCHEMA = {
       { k: "description", label: "Tavsif", type: "textarea" }
     ],
     files: [
-      { k: "video", label: "Video fayl", accept: "video/mp4,video/webm,video/quicktime", required: true },
+      { k: "video", label: "Video fayl (internetda 50 MB gacha)", accept: "video/mp4,video/webm,video/quicktime", required: true },
       { k: "poster", label: "Muqova rasmi (ixtiyoriy)", accept: "image/*" }
     ]
   },

@@ -34,16 +34,21 @@ Admin panelni birinchi marta ochganingizda **parol yaratasiz**. Keyin shu parol 
 
 Ranglar `public/style.css` faylining eng boshida (`--accent` — asosiy ko'k rang).
 
-## Internetga chiqarish (Render + Cloudinary, bepul)
+## Internetga chiqarish (Render + Supabase, bepul)
 
-Render.com'da loyiha uchun ikkita **Environment Variable** qo'yiladi:
+Render.com'da loyiha uchun uchta **Environment Variable** qo'yiladi:
 
 | Nomi | Qiymati |
 |---|---|
-| `CLOUDINARY_URL` | Cloudinary Dashboard → "API Environment variable" (`cloudinary://...`) |
+| `SUPABASE_URL` | Supabase → Project Settings → API → Project URL (`https://xxxx.supabase.co`) |
+| `SUPABASE_SERVICE_KEY` | Supabase → Project Settings → API Keys → **secret** kalit (hech kimga bermang!) |
 | `ADMIN_PASSWORD` | Internetdagi admin panel paroli |
 
-Shunda barcha videolar, rasmlar va ma'lumotlar Cloudinary'da saqlanadi (bepul: 25 GB, bitta video 100 MB gacha).
-Saytni "uyg'oq" ushlab turish uchun UptimeRobot'da `https://SAYTINGIZ.onrender.com/healthz` manzilini har 5 daqiqada tekshiradigan monitor qo'shing.
+Server birinchi ishga tushganda Supabase'da `portfolio` nomli ochiq bucket'ni o'zi yaratadi.
+Barcha videolar, rasmlar va ma'lumotlar o'sha yerda saqlanadi (bepul: 1 GB, bitta fayl **50 MB gacha** —
+videolarni CapCut'da 1080p qilib eksport qilsangiz odatda sig'adi).
 
-Kompyuterda ishlaganda (Cloudinary sozlanmagan bo'lsa) hamma narsa `data/` va `uploads/` papkalarida saqlanadi.
+Saytni "uyg'oq" ushlab turish uchun UptimeRobot'da `https://SAYTINGIZ.onrender.com/healthz`
+manzilini har 5 daqiqada tekshiradigan monitor qo'shing.
+
+Kompyuterda ishlaganda (Supabase sozlanmagan bo'lsa) hamma narsa `data/` va `uploads/` papkalarida saqlanadi.
