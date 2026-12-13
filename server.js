@@ -278,7 +278,7 @@ function renderIndex(req, res) {
   const base = `${req.protocol}://${req.get("host")}`;
   const abs = u => (u && u.startsWith("/") ? base + u : u || "");
   const envOg = process.env.OG_IMAGE;
-  const og = envOg !== undefined ? (envOg || p.avatar || "") : (p.avatar || "/og-image.jpg");
+  const og = envOg ? envOg : (p.avatar || (process.env.OWNER_NAME ? "" : "/og-image.jpg"));
   const html = INDEX_HTML
     .replaceAll("{{TITLE}}", escAttr(`${p.name || "Portfolio"} — ${p.title || ""}`))
     .replaceAll("{{DESC}}", escAttr(p.bio || `Portfolio of ${p.name || ""}`))
