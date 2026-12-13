@@ -250,7 +250,9 @@ const app = express();
 app.set("trust proxy", 1); // Render proxy orqali ishlaydi
 app.use(express.json({ limit: "1mb" }));
 app.use("/uploads", express.static(UPLOAD_DIR, { maxAge: "7d" }));
-app.use(express.static(path.join(ROOT, "public")));
+app.use(express.static(path.join(ROOT, "public"), {
+  setHeaders: (res, file) => { if (/\.(jpe?g|png|webp)$/i.test(file)) res.setHeader("Access-Control-Allow-Origin", "*"); }
+}));
 
 app.get("/healthz", (req, res) => res.send("ok")); // UptimeRobot uchun
 app.get("/api/data", (req, res) => res.json(DB));
