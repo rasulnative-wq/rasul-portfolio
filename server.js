@@ -19,11 +19,22 @@ const path = require("path");
 
 const PORT = process.env.PORT || 3000;
 const ROOT = __dirname;
-const SB_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+// SUPABASE_URL ni moslashuvchan o'qiymiz: to'liq manzil, oxiridagi /rest/v1 yoki faqat loyiha ID (ref)
+function normalizeSupabaseUrl(raw) {
+  const v = String(raw || "").trim().replace(/^["']|["']$/g, "");
+  if (!v) return "";
+  const m = v.match(/([a-z0-9]{20})\.supabase\.(co|in)/i);
+  if (m) return `https://${m[1].toLowerCase()}.supabase.${m[2].toLowerCase()}`;
+  if (/^[a-z0-9]{20}$/i.test(v)) return `https://${v.toLowerCase()}.supabase.co`;
+  return v.replace(/\/+$/, "");
+}
+const SB_URL = normalizeSupabaseUrl(process.env.SUPABASE_URL);
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY || "";
 const CLOUD = !!(SB_URL && SB_KEY);
 if (CLOUD && !/^https:\/\/[a-z0-9-]+\.supabase\.(co|in)$/i.test(SB_URL)) {
+  const got = String(process.env.SUPABASE_URL || "");
   console.error("❌ SUPABASE_URL noto'g'ri. U shunday bo'lishi kerak: https://xxxxxxxx.supabase.co");
+  console.error(`   Hozirgi qiymat "${got.slice(0, 6)}..." bilan boshlanadi, uzunligi ${got.length} belgi.`);
   console.error("   Supabase → Project Settings → Data API → Project URL dan nusxa oling.");
   process.exit(1);
 }
