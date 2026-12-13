@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Admin panel</title>
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+
+<!-- LOGIN / SETUP -->
+<div id="auth" class="auth" hidden>
+  <div class="auth-card">
+    <div class="app-icon">R</div>
+    <h1 id="auth-title">Admin panel</h1>
+    <p id="auth-hint" class="muted"></p>
+    <form id="auth-form">
+      <input type="password" id="auth-pass" placeholder="Parol" autocomplete="current-password" required minlength="6">
+      <input type="password" id="auth-pass2" placeholder="Parolni takrorlang" autocomplete="new-password" hidden>
+      <button class="btn-primary" type="submit" id="auth-btn">Kirish</button>
+      <p id="auth-err" class="err"></p>
+    </form>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" hidden>
+  <header class="nav">
+    <div class="nav-inner">
+      <h1 class="large-title">Admin</h1>
+      <div class="nav-actions">
+        <a href="/" target="_blank" class="link">Saytni ko'rish ↗</a>
+        <button class="link" id="logout">Chiqish</button>
+      </div>
+    </div>
+    <div class="segmented" id="tabs">
+      <button data-tab="videos" class="on">Videolar</button>
+      <button data-tab="projects">Loyihalar</button>
+      <button data-tab="experience">Tajriba</button>
+      <button data-tab="profile">Profil</button>
+      <span class="seg-thumb"></span>
+    </div>
+  </header>
+
+  <main class="content">
+    <!-- list tabs -->
+    <section class="tab" data-tab="videos">
+      <div class="group-head"><span>VIDEOLAR</span><button class="add-btn" data-add="videos">＋ Qo'shish</button></div>
+      <ul class="group list" data-list="videos"></ul>
+      <p class="foot">Tartibni o'zgartirish uchun ≡ belgisidan ushlab suring.</p>
+    </section>
+    <section class="tab" data-tab="projects" hidden>
+      <div class="group-head"><span>LOYIHALAR</span><button class="add-btn" data-add="projects">＋ Qo'shish</button></div>
+      <ul class="group list" data-list="projects"></ul>
+      <p class="foot">Tartibni o'zgartirish uchun ≡ belgisidan ushlab suring.</p>
+    </section>
+    <section class="tab" data-tab="experience" hidden>
+      <div class="group-head"><span>TAJRIBA</span><button class="add-btn" data-add="experience">＋ Qo'shish</button></div>
+      <ul class="group list" data-list="experience"></ul>
+      <p class="foot">Tartibni o'zgartirish uchun ≡ belgisidan ushlab suring.</p>
+    </section>
+
+    <!-- profile -->
+    <section class="tab" data-tab="profile" hidden>
+      <form id="profile-form">
+        <div class="avatar-edit">
+          <img id="pf-avatar-img" alt="">
+          <label class="link">Rasmni o'zgartirish<input type="file" name="avatar" accept="image/*" hidden></label>
+        </div>
+
+        <div class="group-head"><span>ASOSIY</span></div>
+        <div class="group form">
+          <label class="field"><span>Ism</span><input name="name"></label>
+          <label class="field"><span>Kasb</span><input name="title"></label>
+          <label class="field"><span>Joylashuv</span><input name="location"></label>
+          <label class="field toggle-row"><span>Ishga tayyor</span><input type="checkbox" name="available" class="switch"></label>
+          <label class="field col"><span>O'zim haqimda</span><textarea name="bio" rows="4"></textarea></label>
+        </div>
+
+        <div class="group-head"><span>HAVOLALAR</span></div>
+        <div class="group form">
+          <label class="field"><span>Upwork</span><input name="upwork" placeholder="https://"></label>
+          <label class="field"><span>GitHub</span><input name="github" placeholder="https://github.com/..."></label>
+          <label class="field"><span>Telegram</span><input name="telegram" placeholder="@username"></label>
+          <label class="field"><span>Email</span><input name="email" type="email"></label>
+        </div>
+
+        <div class="group-head"><span>KO'NIKMALAR</span></div>
+        <div class="group form">
+          <label class="field col"><span>Vergul bilan ajrating</span><textarea name="skills" rows="3"></textarea></label>
+        </div>
+
+        <button class="btn-primary wide" type="submit">Saqlash</button>
+      </form>
+
+      <div id="pw-section">
+      <div class="group-head" style="margin-top:32px"><span>XAVFSIZLIK</span></div>
+      <form id="pw-form" class="group form">
+        <label class="field"><span>Joriy parol</span><input type="password" name="current" required></label>
+        <label class="field"><span>Yangi parol</span><input type="password" name="next" required minlength="6"></label>
+        <button class="row-btn" type="submit">Parolni o'zgartirish</button>
+      </form>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- bottom sheet editor -->
+<div class="sheet-bg" id="sheet" hidden>
+  <form class="sheet" id="sheet-form">
+    <div class="grabber"></div>
+    <div class="sheet-head">
+      <button type="button" class="link" id="sheet-cancel">Bekor qilish</button>
+      <strong id="sheet-title"></strong>
+      <button type="submit" class="link bold" id="sheet-save">Saqlash</button>
+    </div>
+    <div class="sheet-body" id="sheet-body"></div>
+    <div class="progress" id="progress" hidden><div></div><span>0%</span></div>
+    <button type="button" class="danger" id="sheet-delete" hidden>O'chirish</button>
+  </form>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/admin/admin.js"></script>
+</body>
+</html>

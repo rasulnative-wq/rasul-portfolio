@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: rasul-portfolio
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
