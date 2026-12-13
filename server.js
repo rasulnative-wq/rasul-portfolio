@@ -22,6 +22,11 @@ const ROOT = __dirname;
 const SB_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY || "";
 const CLOUD = !!(SB_URL && SB_KEY);
+if (CLOUD && !/^https:\/\/[a-z0-9-]+\.supabase\.(co|in)$/i.test(SB_URL)) {
+  console.error("❌ SUPABASE_URL noto'g'ri. U shunday bo'lishi kerak: https://xxxxxxxx.supabase.co");
+  console.error("   Supabase → Project Settings → Data API → Project URL dan nusxa oling.");
+  process.exit(1);
+}
 const BUCKET = process.env.SUPABASE_BUCKET || "portfolio";
 const CLOUD_MAX_MB = 50; // Supabase bepul tarifi: bitta fayl 50 MB gacha
 const ENV_PASSWORD = process.env.ADMIN_PASSWORD || "";
