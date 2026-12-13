@@ -39,6 +39,10 @@ function send(method, url, formData, onProgress) {
 let setupMode = false;
 let envPassword = false;
 async function boot() {
+  fetch("/api/data").then(r => r.json()).then(d => {
+    const n = (d.profile && d.profile.name) || "";
+    if (n) { $(".app-icon").textContent = n.charAt(0).toUpperCase(); document.title = "Admin — " + n; }
+  }).catch(() => {});
   const s = await api("GET", "/api/auth/status");
   envPassword = s.envPassword;
   if (s.loggedIn) return showApp();

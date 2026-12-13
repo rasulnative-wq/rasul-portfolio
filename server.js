@@ -1,5 +1,5 @@
 // =====================================================================
-//  Rasul Portfolio — server
+//  Portfolio — server
 //
 //  Kompyuterda:  2-start-site.bat  (yoki: npm install, keyin npm start)
 //     Sayt:  http://localhost:3000      Admin:  http://localhost:3000/admin
@@ -92,7 +92,7 @@ const sbPublicUrl = objPath => `${SB_URL}/storage/v1/object/public/${BUCKET}/${o
 const CLOUD_DB_PATH = "data/db.json";
 
 // ---------- default data ----------
-const DEFAULT_DB = {
+const RASUL_DEFAULT = {
   profile: {
     name: "Rasul Abdujabborov",
     title: "Web & App Designer · Front-End Developer",
@@ -100,12 +100,7 @@ const DEFAULT_DB = {
     location: "Fergana, Uzbekistan",
     available: true,
     avatar: "",
-    links: {
-      upwork: "https://www.upwork.com/freelancers/~010cb167d4e71174a4",
-      github: "",
-      telegram: "",
-      email: ""
-    },
+    links: { upwork: "https://www.upwork.com/freelancers/~010cb167d4e71174a4", github: "", telegram: "", email: "" },
     skills: ["HTML5", "CSS", "JavaScript", "Figma", "UX & UI Design", "Responsive Design", "Mobile App Design", "Landing Pages"]
   },
   videos: [],
@@ -117,6 +112,24 @@ const DEFAULT_DB = {
       text: "Promoting products on Instagram and Facebook for a toy store in Fergana and creating visual content." }
   ]
 };
+
+// Boshqa odam uchun sayt: OWNER_NAME (va ixtiyoriy OWNER_TITLE, OWNER_BIO, OWNER_LOCATION, OWNER_UPWORK)
+// environment o'zgaruvchilari berilsa, birinchi ishga tushishda shu ma'lumotlar bilan boshlanadi.
+const DEFAULT_DB = process.env.OWNER_NAME ? {
+  profile: {
+    name: process.env.OWNER_NAME,
+    title: process.env.OWNER_TITLE || "Web Developer",
+    bio: process.env.OWNER_BIO || "",
+    location: process.env.OWNER_LOCATION || "Uzbekistan",
+    available: true,
+    avatar: "",
+    links: { upwork: process.env.OWNER_UPWORK || "", github: "", telegram: "", email: "" },
+    skills: (process.env.OWNER_SKILLS || "HTML5, CSS, JavaScript, Responsive Design").split(",").map(s => s.trim()).filter(Boolean)
+  },
+  videos: [],
+  projects: [],
+  experience: []
+} : RASUL_DEFAULT;
 
 // ---------- database (xotirada + faylda / Supabase'da) ----------
 let DB = null;
@@ -250,11 +263,30 @@ const app = express();
 app.set("trust proxy", 1); // Render proxy orqali ishlaydi
 app.use(express.json({ limit: "1mb" }));
 app.use("/uploads", express.static(UPLOAD_DIR, { maxAge: "7d" }));
-app.use(express.static(path.join(ROOT, "public"), {
+app.get(["/", "/index.html"], (req, res) => renderIndex(req, res));
+app.use(express.static(path.join(ROOT, "public"), { index: false,
   setHeaders: (res, file) => { if (/\.(jpe?g|png|webp)$/i.test(file)) res.setHeader("Access-Control-Allow-Origin", "*"); }
 }));
 
 app.get("/healthz", (req, res) => res.send("ok")); // UptimeRobot uchun
+
+// Bosh sahifa: sarlavha va ijtimoiy tarmoq rasmi (og:image) profildan olinadi
+const INDEX_HTML = fs.readFileSync(path.join(ROOT, "public", "index.html"), "utf8");
+const escAttr = v => String(v || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+function renderIndex(req, res) {
+  const p = (DB && DB.profile) || {};
+  const base = `${req.protocol}://${req.get("host")}`;
+  const abs = u => (u && u.startsWith("/") ? base + u : u || "");
+  const envOg = process.env.OG_IMAGE;
+  const og = envOg !== undefined ? (envOg || p.avatar || "") : (p.avatar || "/og-image.jpg");
+  const html = INDEX_HTML
+    .replaceAll("{{TITLE}}", escAttr(`${p.name || "Portfolio"} — ${p.title || ""}`))
+    .replaceAll("{{DESC}}", escAttr(p.bio || `Portfolio of ${p.name || ""}`))
+    .replaceAll("{{OG_IMAGE}}", escAttr(abs(og)))
+    .replaceAll("{{URL}}", escAttr(base));
+  res.type("html").send(html);
+}
+
 app.get("/api/data", (req, res) => res.json(DB));
 
 // auth
